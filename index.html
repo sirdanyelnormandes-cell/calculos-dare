@@ -167,7 +167,7 @@
 
         <div class="field">
           <label for="diesel">Valor do diesel</label>
-          <input id="diesel" type="number" step="0.01" value="7,10" />
+          <input id="diesel" type="number" step="0.01" value="7.10" />
         </div>
 
         <div class="field">
@@ -179,6 +179,26 @@
           <label for="km">Distância (km)</label>
           <input id="km" type="number" step="1" value="201" />
         </div>
+      </div>
+
+      <div class="alert" style="margin-top:14px;">
+        Não sabe a quilometragem? Digite as cidades abaixo e clique em "Ver rota no mapa" pra descobrir a distância no Google Maps, depois é só digitar o valor no campo "Distância (km)" acima.
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="cidadeOrigem">Cidade de origem</label>
+          <input id="cidadeOrigem" type="text" placeholder="Ex: Vilhena, RO" />
+        </div>
+
+        <div class="field">
+          <label for="cidadeDestino">Cidade de destino</label>
+          <input id="cidadeDestino" type="text" placeholder="Ex: Cuiabá, MT" />
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button class="secondary" onclick="verRotaNoMapa()">Ver rota no mapa</button>
       </div>
 
       <div class="buttons">
@@ -314,6 +334,23 @@
       return DISTANCE_BRACKETS.find(item => distanceKm >= item.min && distanceKm <= item.max);
     }
 
+    // Guarda os dados do último cálculo feito, para usar no resumo copiado
+    let ultimoCalculo = null;
+
+    function verRotaNoMapa() {
+      const origem = document.getElementById("cidadeOrigem").value.trim();
+      const destino = document.getElementById("cidadeDestino").value.trim();
+
+      if (!origem || !destino) {
+        alert("Preencha a cidade de origem e a cidade de destino.");
+        return;
+      }
+
+      const url = "https://www.google.com/maps/dir/" +
+        encodeURIComponent(origem) + "/" + encodeURIComponent(destino);
+      window.open(url, "_blank");
+    }
+
     function atualizarAliquota() {
       const tipo = document.getElementById("tipoPessoa").value;
       document.getElementById("aliquota").value = tipo === "cpf" ? "17,5%" : "12%";
@@ -349,6 +386,36 @@
       document.getElementById("rMemoria").textContent =
         bracket.fixedValue + " × " + peso + " × " + diesel + " × " + (aliquota * 100).toFixed(1) + "%";
       document.getElementById("rImposto").textContent = money(imposto);
+
+      // Guarda os valores usados neste cálculo para o botão "Copiar resumo"
+      ultimoCalculo = { fixedValue: bracket.fixedValue, peso, diesel, base, aliquota, imposto };
+    }
+
+    function copiarResumo() {
+      if (!ultimoCalculo) {
+        alert("Calcule primeiro antes de copiar o resumo.");
+        return;
+      }
+
+      const { fixedValue, peso, diesel, base, aliquota, imposto } = ultimoCalculo;
+      const formatarMoeda = (n) => n.toFixed(2).replace(".", ",");
+      const formatarPeso = (n) => n.toString().replace(".", ",");
+      const percentual = (aliquota * 100).toFixed(1).replace(".0", "").replace(".", ",");
+
+      const resumo =
+        formatarMoeda(fixedValue) + " x " +
+        formatarPeso(peso) + " x " +
+        formatarMoeda(diesel) + " x " +
+        percentual + "% = " +
+        money(imposto);
+
+      navigator.clipboard.writeText(resumo).then(() => {
+        const msg = document.getElementById("mensagem");
+        msg.innerHTML = '<div class="success">Resumo copiado: ' + resumo + '</div>';
+      }).catch(() => {
+        const msg = document.getElementById("mensagem");
+        msg.innerHTML = '<div class="error">Não foi possível copiar automaticamente. Resumo: ' + resumo + '</div>';
+      });
     }
 
     document.getElementById("tipoPessoa").addEventListener("change", atualizarAliquota);
